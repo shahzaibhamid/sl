@@ -1,0 +1,23 @@
+[
+  {
+    "id": 2,
+    "name": "Eggs",
+    "quantity": 1,
+    "price": 450,
+    "bought": false
+  },
+  {
+    "id": 3,
+    "name": "Rice",
+    "quantity": 30,
+    "price": 20,
+    "bought": false
+  },
+  {
+    "id": 4,
+    "name": "ricw",
+    "quantity": 1,
+    "price": 20,
+    "bought": false
+  }
+]

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shopping List</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Backdrop and sliding menu drawer -->
+  <div id="menu-backdrop" class="menu-backdrop" hidden></div>
+  <aside id="side-menu" class="side-menu" aria-label="Menu" aria-hidden="true">
+    <div class="side-menu-header">
+      <h2>Menu</h2>
+      <button type="button" id="close-menu-btn" class="btn-icon" aria-label="Close menu">&times;</button>
+    </div>
+    <nav class="side-menu-nav">
+      <button type="button" id="menu-reset-btn" class="menu-item">Reset sample items</button>
+      <button type="button" id="menu-clear-bought-btn" class="menu-item">Clear bought items</button>
+      <button type="button" id="menu-clear-all-btn" class="menu-item menu-item-danger">Clear all items</button>
+    </nav>
+  </aside>
+
+  <main class="container">
+    <header class="header">
+      <div class="title-group">
+        <!-- Button to open the sliding menu -->
+        <button type="button" id="menu-btn" class="btn-icon" aria-label="Open menu">&#9776;</button>
+        <h1>Shopping List</h1>
+        <span id="item-count" class="count-badge" aria-label="Total items">3</span>
+      </div>
+      <button type="button" id="clear-all-btn" class="btn-secondary">Clear all</button>
+    </header>
+
+    <!-- Form to add a new shopping item -->
+    <form id="item-form" class="add-form" novalidate>
+      <div class="field field-name">
+        <label for="item-name">Item</label>
+        <input type="text" id="item-name" placeholder="e.g. Rice" required autocomplete="off">
+      </div>
+      <div class="field field-qty">
+        <label for="item-qty">Qty</label>
+        <input type="number" id="item-qty" min="1" step="1" value="1" required>
+      </div>
+      <div class="field field-price">
+        <label for="item-price">Price (PKR)</label>
+        <input type="number" id="item-price" min="0" step="any" placeholder="0" required>
+      </div>
+      <button type="submit" class="btn-primary">Add Item</button>
+    </form>
+
+    <!-- Budget box with input and remaining amount -->
+    <section class="budget-box" aria-label="Budget">
+      <div class="field">
+        <label for="budget-input">My budget (Rs)</label>
+        <input type="number" id="budget-input" min="0" step="any" placeholder="0">
+      </div>
+      <p id="remaining-budget" class="remaining-budget">Remaining: Rs 0</p>
+    </section>
+
+    <!-- List of shopping items and empty state message -->
+    <section class="list-section" aria-label="Shopping items">
+      <ul id="shopping-list" class="item-list"></ul>
+      <p id="empty-state" class="empty-state" hidden>Your shopping list is empty.</p>
+    </section>
+
+    <!-- Grand total summary at the bottom -->
+    <footer class="summary">
+      <span class="summary-label">Grand Total</span>
+      <strong id="grand-total" class="summary-total">PKR 0</strong>
+    </footer>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
