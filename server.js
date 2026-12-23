@@ -1,45 +1,56 @@
-// Load Express, file system, and path modules and create the app
+// Load environment variables (.env.local overrides .env), Express, path, and Supabase client
+require("dotenv").config({ path: [".env.local", ".env"] });
 const express = require("express");
-const fs = require("fs");
 const path = require("path");
+const { createClient } = require("@supabase/supabase-js");
 const app = express();
 
-// Set the port number and path to the items data file
+// Set the port number and initialize the Supabase client
 const PORT = 3000;
-const DATA_FILE = path.join(__dirname, "data", "items.json");
+const supabaseKey =
+  process.env.SUPABASE_SECRET_KEY ||
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  process.env.SUPABASE_PUBLISHABLE_KEY ||
+  process.env.SUPABASE_ANON_KEY;
+const supabase = createClient(process.env.SUPABASE_URL, supabaseKey);
 
 // Serve static files from the public folder and parse JSON request bodies
 app.use(express.static(path.join(__dirname, "public")));
 app.use(express.json());
 
-// Read the shopping list items from data/items.json
-function readItems() {
-  const fileText = fs.readFileSync(DATA_FILE, "utf-8");
-  return JSON.parse(fileText);
-}
+// Fetch all shopping list items from Supabase ordered by id
+app.get("/api/items", async (req, res) => {
+  const { data, error } = await supabase
+    .from("items")
+    .select("*")
+    .order("id", { ascending: true });
 
-// Save the shopping list items back to data/items.json
-function saveItems(items) {
-  fs.writeFileSync(DATA_FILE, JSON.stringify(items, null, 2));
-}
+  if (error) {
+    return res.status(500).json({ error: error.message });
+  }
 
-// Read data/items.json and send the shopping list items as JSON
-app.get("/api/items", (req, res) => {
-  res.json(readItems());
+  res.json(data);
 });
 
-// Return the item count, bought count, and grand total as JSON
-app.get("/api/summary", (req, res) => {
-  const items = readItems();
-  const count = items.length;
-  const bought = items.filter((item) => item.bought).length;
-  const grandTotal = items.reduce((sum, item) => sum + item.quantity * item.price, 0);
+// Return the item count, bought count, and grand total from Supabase
+app.get("/api/summary", async (req, res) => {
+  const { data, error } = await supabase
+    .from("items")
+    .select("quantity, price, bought");
+
+  if (error) {
+    return res.status(500).json({ error: error.message });
+  }
+
+  const count = data.length;
+  const bought = data.filter((item) => item.bought).length;
+  const grandTotal = data.reduce((sum, item) => sum + item.quantity * Number(item.price), 0);
 
   res.json({ count, bought, grandTotal });
 });
 
-// Add a new item and save the updated list to data/items.json
-app.post("/api/items", (req, res) => {
+// Add a new item to Supabase
+app.post("/api/items", async (req, res) => {
   const { name, quantity, price } = req.body || {};
   const cleanName = typeof name === "string" ? name.trim() : "";
   const qty = Number(quantity);
@@ -49,51 +60,74 @@ app.post("/api/items", (req, res) => {
     return res.status(400).json({ error: "Invalid item data" });
   }
 
-  const items = readItems();
-  const nextId = items.reduce((max, item) => Math.max(max, item.id || 0), 0) + 1;
-  const newItem = {
-    id: nextId,
-    name: cleanName,
-    quantity: qty,
-    price: itemPrice,
-    bought: false,
-  };
+  const { data, error } = await supabase
+    .from("items")
+    .insert({ name: cleanName, quantity: qty, price: itemPrice, bought: false })
+    .select()
+    .single();
 
-  items.push(newItem);
-  saveItems(items);
-  res.status(201).json(newItem);
+  if (error) {
+    return res.status(500).json({ error: error.message });
+  }
+
+  res.status(201).json(data);
 });
 
-// Mark an item as bought or not bought and save to data/items.json
-app.patch("/api/items/:id", (req, res) => {
+// Mark an item as bought or not bought in Supabase
+app.patch("/api/items/:id", async (req, res) => {
   const id = Number(req.params.id);
-  const items = readItems();
-  const item = items.find((entry) => entry.id === id);
+  const { data: existing, error: findError } = await supabase
+    .from("items")
+    .select("bought")
+    .eq("id", id)
+    .maybeSingle();
 
-  if (!item) {
+  if (findError) {
+    return res.status(500).json({ error: findError.message });
+  }
+  if (!existing) {
     return res.status(404).json({ error: "Item not found" });
   }
 
-  item.bought = req.body && typeof req.body.bought === "boolean" ? req.body.bought : !item.bought;
-  saveItems(items);
-  res.json(item);
+  const nextBought = req.body && typeof req.body.bought === "boolean" ? req.body.bought : !existing.bought;
+  const { data, error } = await supabase
+    .from("items")
+    .update({ bought: nextBought })
+    .eq("id", id)
+    .select()
+    .single();
+
+  if (error) {
+    return res.status(500).json({ error: error.message });
+  }
+
+  res.json(data);
 });
 
-// Delete an item by id and save the updated list to data/items.json
-app.delete("/api/items/:id", (req, res) => {
+// Delete an item by id from Supabase
+app.delete("/api/items/:id", async (req, res) => {
   const id = Number(req.params.id);
-  const items = readItems();
-  const updatedItems = items.filter((entry) => entry.id !== id);
+  const { data, error } = await supabase
+    .from("items")
+    .delete()
+    .eq("id", id)
+    .select("id");
 
-  if (updatedItems.length === items.length) {
+  if (error) {
+    return res.status(500).json({ error: error.message });
+  }
+  if (!data || data.length === 0) {
     return res.status(404).json({ error: "Item not found" });
   }
 
-  saveItems(updatedItems);
   res.json({ deleted: id });
 });
 
-// Start the server and print its link
-app.listen(PORT, () => {
-  console.log(`http://localhost:${PORT}`);
-});
+// Start the server locally when run directly, and export app for Vercel
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;
